@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 
@@ -17,16 +18,49 @@ class ApiException implements Exception {
 class ApiService {
   ApiService({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
-      baseUrl =
+      _baseUrl =
           (baseUrl ??
                   const String.fromEnvironment(
                     'API_BASE_URL',
                     defaultValue: 'http://10.0.2.2:8080/api',
                   ))
+              .trim()
               .replaceAll(RegExp(r'/$'), '');
 
   final http.Client _client;
-  final String baseUrl;
+  String _baseUrl;
+
+  String get baseUrl => _baseUrl;
+
+  static Future<ApiService> fromPreferences() async {
+    final preferences = await SharedPreferences.getInstance();
+    final configuredUrl = preferences.getString('stockalert_api_base_url');
+    return ApiService(
+      baseUrl: configuredUrl?.isNotEmpty == true ? configuredUrl : null,
+    );
+  }
+
+  Future<void> updateBaseUrl(String value) async {
+    final normalized = normalizeBaseUrl(value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('stockalert_api_base_url', normalized);
+    _baseUrl = normalized;
+  }
+
+  static String normalizeBaseUrl(String value) {
+    final parsed = Uri.tryParse(value.trim());
+    if (parsed == null ||
+        !parsed.hasAuthority ||
+        !const {'http', 'https'}.contains(parsed.scheme) ||
+        parsed.userInfo.isNotEmpty ||
+        parsed.query.isNotEmpty ||
+        parsed.fragment.isNotEmpty) {
+      throw const FormatException(
+        'Informe um endereço HTTP(S), por exemplo http://192.168.1.10:8080/api.',
+      );
+    }
+    return parsed.toString().replaceAll(RegExp(r'/+$'), '');
+  }
 
   Future<DashboardData> fetchDashboard() async {
     final json = await _get('/dashboard');

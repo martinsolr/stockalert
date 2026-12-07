@@ -4,9 +4,10 @@ import 'screens/dashboard_screen.dart';
 import 'services/api_service.dart';
 import 'widgets/stock_widgets.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(StockAlertApp(api: ApiService()));
+  final api = await ApiService.fromPreferences();
+  runApp(StockAlertApp(api: api));
 }
 
 class StockAlertApp extends StatelessWidget {

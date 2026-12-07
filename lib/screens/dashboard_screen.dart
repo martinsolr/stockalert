@@ -938,6 +938,9 @@ class SettingsTab extends StatefulWidget {
 }
 
 class _SettingsTabState extends State<SettingsTab> {
+  late final TextEditingController apiBaseUrl = TextEditingController(
+    text: widget.api.baseUrl,
+  );
   late final TextEditingController token = TextEditingController();
   late final TextEditingController chatId = TextEditingController(
     text: widget.settings.chatId ?? '',
@@ -946,6 +949,7 @@ class _SettingsTabState extends State<SettingsTab> {
   late int frequency = widget.settings.frequencyMinutes;
   bool saving = false;
   bool testing = false;
+  bool savingApiEndpoint = false;
 
   @override
   void didUpdateWidget(covariant SettingsTab oldWidget) {
@@ -958,6 +962,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   @override
   void dispose() {
+    apiBaseUrl.dispose();
     token.dispose();
     chatId.dispose();
     super.dispose();
@@ -979,6 +984,19 @@ class _SettingsTabState extends State<SettingsTab> {
       if (mounted) _message(error.toString());
     } finally {
       if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> saveApiEndpoint() async {
+    setState(() => savingApiEndpoint = true);
+    try {
+      await widget.api.updateBaseUrl(apiBaseUrl.text);
+      await widget.onSaved();
+      if (mounted) _message('Endereço do servidor salvo.');
+    } catch (error) {
+      if (mounted) _message(error.toString());
+    } finally {
+      if (mounted) setState(() => savingApiEndpoint = false);
     }
   }
 
@@ -1031,6 +1049,66 @@ class _SettingsTabState extends State<SettingsTab> {
         style: TextStyle(color: StockColors.muted, fontSize: 13),
       ),
       const SizedBox(height: 18),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Servidor do app',
+                style: TextStyle(
+                  color: StockColors.navy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'No celular, use o IP do computador/servidor na mesma rede Wi-Fi ou um endereço HTTPS.',
+                style: TextStyle(color: StockColors.muted, fontSize: 11),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: apiBaseUrl,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Endereço da API',
+                  hintText: 'http://192.168.1.10:8080/api',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'A API atual não tem login. Use somente em rede confiável; para acesso pela internet, configure HTTPS e autenticação antes de publicar.',
+                style: TextStyle(
+                  color: StockColors.muted,
+                  fontSize: 10,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: savingApiEndpoint ? null : saveApiEndpoint,
+                  icon: savingApiEndpoint
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined, size: 17),
+                  label: Text(
+                    savingApiEndpoint ? 'Salvando…' : 'Salvar servidor',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),

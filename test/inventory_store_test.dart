@@ -44,4 +44,24 @@ void main() {
     expect(second['created'], 0);
     expect(store.alerts.length, 3);
   });
+
+  test('retenta alertas que falharam no Telegram', () async {
+    store.saveSettings({
+      'botToken': 'token-teste',
+      'chatId': 'chat-teste',
+      'enabled': true,
+      'frequencyMinutes': 5,
+    });
+
+    final failed = await store.checkStocks(
+      (token, chatId, message) async => false,
+    );
+    final retried = await store.checkStocks(
+      (token, chatId, message) async => true,
+    );
+
+    expect(failed['failed'], 3);
+    expect(retried['sent'], 3);
+    expect(store.alerts.every((alert) => alert['status'] == 'sent'), isTrue);
+  });
 }

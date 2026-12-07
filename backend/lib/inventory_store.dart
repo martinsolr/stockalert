@@ -178,6 +178,7 @@ class InventoryStore {
           sendTelegram) async {
     var created = 0;
     var sent = 0;
+    var failed = 0;
     var resolved = 0;
     final active = <int>{};
     for (final product
@@ -197,7 +198,7 @@ class InventoryStore {
         if (settings['enabled'] == true &&
             token.isNotEmpty &&
             chatId.isNotEmpty &&
-            alert['status'] == 'open') {
+            (alert['status'] == 'open' || alert['status'] == 'failed')) {
           final ok =
               await sendTelegram(token, chatId, alert['message'] as String);
           if (ok) {
@@ -206,6 +207,7 @@ class InventoryStore {
             sent++;
           } else {
             alert['status'] = 'failed';
+            failed++;
           }
         }
       } else if (open.isNotEmpty) {
@@ -223,7 +225,7 @@ class InventoryStore {
       'created': created,
       'sent': sent,
       'resolved': resolved,
-      'failed': 0,
+      'failed': failed,
       'checkedAt': settings['lastCheckAt']
     };
   }

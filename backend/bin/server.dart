@@ -15,26 +15,37 @@ Future<void> main() async {
   Future<bool> sendTelegram(String token, String chatId, String text) =>
       telegram.sendMessage(token: token, chatId: chatId, text: text);
 
-  Future<void> checkAndLog() async {
+  Future<Map<String, dynamic>> checkAndLog() async {
     final result = await store.checkStocks(sendTelegram);
     stdout.writeln(
         '[StockAlert] ${result['checked']} produtos verificados; ${result['sent']} alertas enviados.');
+    return result;
   }
 
   final server = await HttpServer.bind('0.0.0.0', port);
   stdout.writeln('[StockAlert] Dart backend em http://0.0.0.0:$port');
   await checkAndLog();
-  final minutes =
-      int.tryParse(Platform.environment['SCHEDULE_MINUTES'] ?? '') ?? 5;
-  Timer.periodic(Duration(minutes: minutes), (_) => checkAndLog());
+  final scheduleOverride =
+      int.tryParse(Platform.environment['SCHEDULE_MINUTES'] ?? '');
+  Timer? scheduler;
+  void scheduleChecks() {
+    scheduler?.cancel();
+    final configuredFrequency =
+        (store.settings['frequencyMinutes'] as num?)?.toInt() ?? 5;
+    final minutes = scheduleOverride ?? configuredFrequency;
+    scheduler = Timer.periodic(Duration(minutes: minutes), (_) => checkAndLog());
+  }
+
+  scheduleChecks();
 
   await for (final request in server) {
-    _handle(request, store, checkAndLog);
+    _handle(request, store, checkAndLog, scheduleChecks);
   }
 }
 
 Future<void> _handle(HttpRequest request, InventoryStore store,
-    Future<void> Function() checkAndLog) async {
+    Future<Map<String, dynamic>> Function() checkAndLog,
+    void Function() scheduleChecks) async {
   request.response.headers
     ..set('content-type', 'application/json; charset=utf-8')
     ..set('access-control-allow-origin', '*')
@@ -61,9 +72,7 @@ Future<void> _handle(HttpRequest request, InventoryStore store,
     if (request.method == 'GET' && path == '/api/alerts')
       return await _json(request, {'alerts': store.alerts});
     if (request.method == 'POST' && path == '/api/alerts/check') {
-      await checkAndLog();
-      return await _json(
-          request, {'checked': store.products.length, 'created': 0, 'sent': 0});
+      return await _json(request, await checkAndLog());
     }
 
     final segments = path.split('/').where((part) => part.isNotEmpty).toList();
@@ -102,6 +111,7 @@ Future<void> _handle(HttpRequest request, InventoryStore store,
     if (request.method == 'PUT' && path == '/api/settings') {
       final settings = store.saveSettings(await _body(request));
       await store.save();
+      scheduleChecks();
       return await _json(request, {'settings': settings});
     }
     if (request.method == 'POST' && path == '/api/settings/test') {
